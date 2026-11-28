@@ -134,29 +134,31 @@ Fortunately, the dataset includes a `stockout_flag` that allows me to identify t
 This approach won't recover the demand lost during stockouts, but it should help prevent the model from learning misleading patterns caused by limited product availability.
 
 
-## 4. Preparing the Promotional Variables
+## 5. Preparing the Promotional Variables
+### Preparing Promotional Variables (Regressors)
 
-The next step is to prepare the additional information that Prophet will use alongside historical sales.
+To account for promotional activity in the demand forecast, I'll prepare two external regressors:
 
-### Promotional Events
+- **`promotion_flag`**: A binary variable indicating whether a promotional event is taking place (1) or not (0).
+- **`discount_pct`**: A numerical variable representing the percentage discount applied to each product.
 
-Black Week takes place every year, but its dates change. Rather than expecting Prophet's yearly seasonality to capture this moving event automatically, I'll explicitly identify the historical and planned promotional periods.
+While the promotional indicator will be derived from the `marketing_calendar.csv`, historical discount percentages are already available in the `sales_daily.csv` dataset.
 
-For this exercise, I'll use Prophet's holiday functionality to represent Black Week dates. This allows the model to estimate an event effect separately from its regular seasonal patterns.
+For future predictions, both variables will be prepared using the planned promotional activities and discounts.
 
-However, there are only three historical Black Weeks in the dataset, so the amount of information available to estimate this effect is limited.
+The resulting dataset will follow the structure required by Prophet:
 
-### Discount Percentage
+| ds | y | promotion_flag | discount_pct |
+|---|---:|---:|---:|
+| 2025-11-22 | 24 | 0 | 0 |
+| 2025-11-23 | 28 | 0 | 0 |
+| 2025-11-24 | 65 | 1 | 15 |
+| 2025-11-25 | 72 | 1 | 20 |
+| 2025-11-26 | 81 | 1 | 25 |
 
-The second variable is the discount percentage applied to each product.
+*Illustrative example for a single SKU.*
 
-I'll add this as an external regressor using Prophet's `add_regressor()` functionality, allowing the model to estimate how sales have historically varied with discount levels.
-
-For the final forecast, I'll provide the planned discounts for Black Week 2026. This is important because Prophet needs future values for external regressors when generating predictions.
-
-One challenge is that discounts and promotional events often occur together. For example, a retailer may offer its largest discounts during Black Week, when demand is already unusually high. This makes it difficult to distinguish the contribution of the discount from the effect of the event itself.
-
-For this reason, I'll interpret the discount regressor as a predictive variable rather than a measure of how much additional demand a particular discount will cause.
+This structure allows Prophet to learn the relationship between promotional activity, discount levels and product demand.
 
 ## 5. Building and Evaluating the Forecast
 
