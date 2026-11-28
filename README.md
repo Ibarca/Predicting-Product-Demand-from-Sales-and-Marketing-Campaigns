@@ -162,31 +162,106 @@ This structure allows Prophet to learn the relationship between promotional acti
 
 ## 5. Building and Evaluating the Forecast
 
-I'll train separate Prophet models for each of the 21 selected products, using daily sales history and the additional promotional information.
+## Building and Evaluating the Forecast
 
-Before generating the Black Week 2026 forecast, I'll evaluate the approach using a historical backtest. The idea is to recreate a forecasting exercise for Black Week 2025 using only the sales history available before that event.
+Before forecasting Black Week 2026, I'll backtest three Prophet configurations across the 21 selected products, recreating the Black Week 2025 forecast using only the sales history available before the event.
 
-I'll compare three approaches:
-
-| Approach | Variables |
+| **Approach** | **Variables** |
 |---|---|
 | Baseline Prophet | Historical sales, trend and seasonality |
-| Prophet + Events | Baseline plus promotional event indicators |
-| Prophet + Events + Discounts | Promotional events plus discount percentage |
+| Prophet + Events | Baseline + `promotion_flag` |
+| Prophet + Events + Discounts | Baseline + `promotion_flag` + `discount_pct` |
 
-The comparison will help me understand whether the additional variables improve predictive performance. However, the main objective remains building a useful demand forecast, not identifying a universally superior model.
+All three approaches will use the same training cutoff and evaluation period to ensure a fair comparison.
 
-### Evaluating Accuracy
+To illustrate the implementation, the following code examples focus on a single SKU. However, the same methodology will be applied to all 21 selected products.
 
-I'll evaluate the forecasts using **Weighted Absolute Percentage Error (WAPE)**, calculated as the sum of absolute forecast errors divided by the sum of observed sales.
+### 1. Baseline Prophet
 
-I'll calculate WAPE using non-stockout observations to avoid evaluating the model against sales that may have been constrained by inventory availability.
+I'll start with a standard Prophet model without external regressors. This will serve as a benchmark to assess whether incorporating promotional information improves forecast accuracy.
 
-For the discount-based backtest, I'll also distinguish between discounts that were known at the forecast cutoff and realized discounts. If only realized discounts are available, the evaluation will be conditional on those discounts and won't fully represent a real historical planning exercise.
+```python
+model_baseline = Prophet()
 
-The results will help me decide how much confidence to place in the additional variables before forecasting 2026.
+model_baseline.fit(train[["ds", "y"]])
 
-**[Insert model comparison chart and backtesting results]**
+forecast_baseline = model_baseline.predict(
+    test[["ds"]]
+)
+```
+
+At this stage, Prophet relies exclusively on historical sales patterns, trend and seasonality, without explicit information about promotional activities.
+
+**[Insert baseline forecast visualization]**
+
+### 2. Prophet with Promotional Events
+
+Next, I'll introduce `promotion_flag` as an external regressor using Prophet's `add_regressor()` method.
+
+```python
+model_events = Prophet()
+
+model_events.add_regressor("promotion_flag")
+
+model_events.fit(
+    train[["ds", "y", "promotion_flag"]]
+)
+
+forecast_events = model_events.predict(
+    test[["ds", "promotion_flag"]]
+)
+```
+
+Unlike the baseline model, this configuration can learn how demand typically changes during promotional periods. However, it cannot explicitly account for differences in discount levels.
+
+**[Insert promotional events forecast visualization]**
+
+### 3. Prophet with Promotional Events and Discounts
+
+Finally, I'll introduce `discount_pct` as a second external regressor.
+
+```python
+model_full = Prophet()
+
+model_full.add_regressor("promotion_flag")
+model_full.add_regressor("discount_pct")
+
+model_full.fit(
+    train[["ds", "y", "promotion_flag", "discount_pct"]]
+)
+
+forecast_full = model_full.predict(
+    test[["ds", "promotion_flag", "discount_pct"]]
+)
+```
+
+This configuration allows Prophet to account for both the occurrence of promotional events and the relationship between discount levels and product demand.
+
+**[Insert promotional events and discounts forecast visualization]**
+
+### 4. Evaluating and Comparing Results
+
+I'll compare the forecasting performance of the three approaches using **Weighted Absolute Percentage Error (WAPE)** across all 21 products, excluding stockout-affected observations.
+
+If only realized discounts are available for the backtest, the evaluation will be conditional on those values rather than fully replicating a historical planning exercise.
+
+| **Approach** | **WAPE** | **Improvement vs. Baseline** |
+|---|---|---|
+| Baseline Prophet | TBD | — |
+| Prophet + Events | TBD | TBD |
+| Prophet + Events + Discounts | TBD | TBD |
+
+**[Insert WAPE comparison chart]**
+
+**[Insert actual vs. predicted sales comparison]**
+
+The results will help determine whether incorporating promotional information improves predictive performance and whether the additional model complexity is justified.
+
+### 5. Generating the Black Week 2026 Forecast
+
+Based on the backtesting results, I'll select an appropriate model configuration, retrain it using the available historical data and generate the Black Week 2026 forecast using the relevant planned promotional information.
+
+**[Insert Black Week 2026 forecast visualization]**
 
 ## 6. Forecasting Black Week 2026
 
