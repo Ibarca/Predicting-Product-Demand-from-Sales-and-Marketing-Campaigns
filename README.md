@@ -281,40 +281,10 @@ I'll look at three main questions:
 
 The forecasts will represent estimates based on historical patterns and the planned promotional conditions, not guaranteed sales outcomes.
 
-## 7. Translating the Forecast into Demand Planning
+8. Key Findings and Business Implications
 
-The most interesting part of this exercise is understanding how the forecasts could support commercial decisions.
+[To be completed after evaluating the forecasting results]
 
-For example, if a product is expected to experience significantly higher demand than in the previous year, a retailer may want to review whether sufficient inventory will be available. Similarly, products with previous Black Week stockouts may deserve additional attention.
+9. Limitations and Future Improvements
 
-However, forecasting demand is only one part of inventory planning. To calculate actual replenishment requirements, we would also need current stock levels, incoming deliveries, supplier lead times and potentially safety-stock targets.
-
-Since this exercise focuses on demand forecasting, I'll use the results to identify potential planning priorities rather than calculate exact purchase orders.
-
-**[Insert product-level planning recommendations based on actual results]**
-
-## 8. Limitations
-
-There are several limitations worth keeping in mind when interpreting the results.
-
-First, the dataset is synthetic, so the findings don't represent the performance of a real retailer.
-
-Second, the model has only three historical Black Weeks from which to learn promotional effects. This makes it difficult to draw strong conclusions about the relationship between discounts and demand.
-
-Third, excluding stockout-affected observations avoids treating constrained sales as normal demand, but it doesn't estimate the sales that were lost.
-
-Finally, the backtest focuses on Black Week 2025. Although this is useful for understanding the model's historical performance, additional evaluation periods would be needed to assess how reliably the approach performs across different years.
-
-## 9. Key Takeaways
-
-*To be completed after running the analysis.*
-
-With this project, I want to move beyond forecasting based only on trends and seasonality and explore how additional commercial information can be incorporated into Prophet.
-
-The main learning objective is to understand how promotional events and discount information affect the forecasting process, whether they provide useful predictive information and how the resulting forecasts can support demand planning.
-
-Ultimately, I'm interested in connecting the technical side of forecasting with the commercial decisions that retailers need to make before major promotional events.
-
----
-
-*All data used in this project is synthetic. The retailer and products are fictional.*
+[To be completed after implementing and evaluating the models]
