@@ -1,11 +1,12 @@
- 
 # Taking Sales Forecasting Further: Black Friday Demand Planning with Prophet
 
-In my previous projects, I explored how to build and evaluate sales forecasts using Python and Prophet. I started with [Building My First Sales Forecast in Python with Prophet](https://github.com/Ibarca/Building-My-First-Sales-Forecast-in-Python-with-Prophet/blob/7d96a4d40f1ad34093ce58e52e6a35fa6e6f112e/README.md), where I explained how Prophet uses historical trends and seasonal patterns to predict future sales. I then took it a step further with [Forecast Validation with Prophet: Backtesting Using One Train-Test Split](https://github.com/Ibarca/Forecast-Validation-with-Prophet-Backtesting-Using-One-Train-Test-Split/blob/main/README.md), focusing on how to evaluate forecast accuracy using historical data.
+In my previous projects, I explored how to build and evaluate sales forecasts using Python and Prophet. I started with [Building My First Sales Forecast in Python with Prophet](https://github.com/Ibarca/Building-My-First-Sales-Forecast-in-Python-with-Prophet/blob/7d96a4d40f1ad34093ce58e52e6a35fa6e6f112e/README.md), where I explained how Prophet uses historical trends and seasonal patterns to predict future sales.
 
-While these exercises helped to understand both forecasting and model evaluation, I was still relying on Prophet's built-in seasonalities without considering additional factors that could influence demand. With Black Friday approaching, I thought it would be a good opportunity to build on what I've learned and explore **how to incorporate promotional events and discount information into Prophet**, this time applying the model to a practical e-commerce demand-planning problem. Let's go!
+I then took it a step further with [Forecast Validation with Prophet: Backtesting Using One Train-Test Split](https://github.com/Ibarca/Forecast-Validation-with-Prophet-Backtesting-Using-One-Train-Test-Split/blob/main/README.md), focusing on how to evaluate forecast accuracy using historical data.
 
+This time, I want to explore **how incorporating promotional events and discount information into Prophet can improve demand forecasts**, applying what I've learned to a practical e-commerce demand-planning exercise: Black Friday.
 
+Let's go!
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Ibarca/Predicting-Product-Demand-from-Sales-and-Marketing-Campaigns/cdd54471b803b965e2f9e94b4feee944d6729975/Images/black_week_optimized.jpg"
@@ -13,14 +14,11 @@ While these exercises helped to understand both forecasting and model evaluation
        width="850">
 </p>
 
-
-
-
 ## 1. What Am I Adding This Time?
 
-In e-commerce, demand is not only influenced by historical trends and seasonality. Promotional activities, discounts and other commercial factors can also be associated with changes in purchasing behaviour.
+In e-commerce, historical sales patterns alone may not fully explain future demand. Promotional events, pricing decisions and discount levels can also be associated with changes in purchasing behaviour.
 
-In my previous projects, I relied on Prophet's historical trend and seasonality components. This time, I want to take the next step by incorporating additional information into the model, specifically **promotional events and discount percentages**, and exploring whether this helps improve demand forecasts.
+To incorporate this additional information into Prophet, I'll use **external regressors**, allowing the model to consider relevant commercial variables alongside its existing trend and seasonality components.
 
 <p align="center">
   <img src="https://github.com/Ibarca/Predicting-Product-Demand-from-Sales-and-Marketing-Campaigns/blob/bddf56d92f9a2fa3d48e49df9402d607894a587c/Images/Image%2008.11.26%20at%2017.01.jpeg"
@@ -28,9 +26,10 @@ In my previous projects, I relied on Prophet's historical trend and seasonality 
        width="850">
 </p>
 
+
 ## 2. Understanding Regressors in Prophet
 
-Regressors are additional variables that help a forecasting model capture relationships that may not be fully explained by historical trends and seasonality. In e-commerce, these could include pricing decisions, marketing campaigns, website traffic or external factors such as weather.
+External regressors are additional variables that allow a forecasting model to capture relationships beyond historical trends and seasonality. In e-commerce, these could include pricing decisions, marketing campaigns, website traffic or external factors such as weather.
 
 ### Different Types of Regressors
 
@@ -39,42 +38,43 @@ Depending on the information they represent, regressors can take different forms
 | Type | Description | E-commerce examples |
 |---|---|---|
 | **Binary** | Indicates whether a condition is present (1) or absent (0) | Black Friday, promotional events |
-| **Continuous numerical** | Represents a measurable quantity | Discount percentage, product price, marketing spend, temperature |
+| **Continuous numerical** | Represents a measurable quantity | Discount percentage, product price, marketing spend |
 | **Discrete numerical** | Represents countable quantities | Number of active campaigns, advertising impressions |
-| **Categorical** | Represents distinct categories without a natural order | Campaign type, marketing channel |
+| **Categorical** | Represents categories without a natural order | Campaign type, marketing channel |
 | **Ordinal** | Represents categories with a meaningful order | Promotion intensity: low, medium, high |
 
-In Prophet, external regressors are added using `add_regressor()`. Since Prophet works with numerical inputs, categorical variables first need to be converted into numerical values, for example using binary indicators.
+In Prophet, external regressors are added using `add_regressor()`. Since Prophet requires numerical inputs, categorical variables must first be encoded, for example using one-hot encoding.
+
+> [!IMPORTANT]
+> Regressor values must be available for both historical and future dates. If future values are unknown, they must be estimated or defined through planning assumptions.
 
 ### Which Regressors Am I Using?
 
 For this project, I'll focus on two regressors:
 
-- **Promotional events:** A binary variable that takes the value `1` when a promotional event is taking place and `0` otherwise. This allows the model to capture demand patterns associated with events such as Black Friday, whose dates change every year.
-- **Discount percentage:** A numerical variable representing the discount applied to each product, ranging from `0%` to `100%`. This allows Prophet to consider historical relationships between discount levels and sales.
-
-Both variables will be included alongside Prophet's trend and seasonality components using `add_regressor()`.
-
+- **`promotion_flag` (binary):** Indicates whether a promotional event is taking place. This helps the model capture demand patterns associated with events such as Black Friday, whose dates change every year.
+- **`discount_pct` (continuous numerical):** Represents the percentage discount applied to each product, allowing the model to consider historical relationships between discount levels and demand.
 
 > [!NOTE]
 > **More regressors don't necessarily mean better forecasts.**
 >
-> Adding too many variables can introduce noise and increase the risk of **overfitting**, where the model learns patterns specific to historical data that don't generalize well to future demand. Highly correlated regressors can also make it difficult to interpret their individual effects.
+> Adding too many variables can introduce noise and increase the risk of overfitting. Highly correlated regressors can also make their individual effects difficult to interpret.
 >
-> For this reason, I'll focus on two relevant regressors and use historical backtesting to evaluate whether they actually improve forecast accuracy.
+> For this reason, I'll focus on two commercially relevant variables and use historical backtesting to evaluate their predictive value.
 
 
 ## 3. What Can Regressors Actually Tell Us?
 
 Imagine a product that sold **100 units during Black Week with a 10% discount**. If the retailer plans to offer a **30% discount** this year, should we expect the same demand?
 
-Not necessarily. By including promotional events and discount percentages as regressors, Prophet can consider how sales have historically varied under different promotional conditions, provided there's enough relevant data to learn from.
+Not necessarily. By incorporating promotional events and discount percentages as regressors, Prophet can learn how sales have historically varied under different promotional conditions and use these relationships to forecast future demand.
 
 > [!IMPORTANT]
 > **Forecasting demand is different from measuring promotional impact.**
 >
-> Prophet can use promotional information to forecast expected demand, but it cannot necessarily determine how much additional demand a specific discount would cause. For this project, I'll focus on **predicting demand under planned promotional conditions**, rather than measuring the causal impact of discounts.
-
+> Prophet can forecast expected demand under different promotional conditions, but it cannot establish how much additional demand a specific discount would cause.
+>
+> For this project, I'll focus on **predicting demand under planned promotional conditions**, rather than measuring the causal impact of discounts.
 
 
 
