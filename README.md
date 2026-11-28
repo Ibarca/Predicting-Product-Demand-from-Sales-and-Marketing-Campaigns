@@ -110,43 +110,55 @@ For those interested in the fundamentals, I've covered them in my previous proje
 
 ## 5. Understanding the Data
 
-For this project, I'm working with three CSV files that provide the historical sales, product information and promotional calendar needed to build the forecast.
+For this project, I'll use a synthetic dataset representing the historical sales and promotional activities of a fictional consumer electronics retailer.
 
-| Dataset | Key Columns | Purpose |
-|---|---|---|
-| `sales_daily.csv` | `date`, `sku`, `units_sold`, `discount_pct`, `stockout_flag` | Daily product sales, discount information and stock availability |
-| `products.csv` | `sku`, product information, lifecycle dates | Identifying products with sufficient historical data |
-| `marketing_calendar.csv` | Event dates, event status, promotional indicators | Historical and planned promotional periods |
+The dataset covers daily sales from January 2023 to October 2026 and includes a product assortment of 40 SKUs.
 
-The forecasting process starts with `sales_daily.csv`, which I'll combine with the marketing calendar to incorporate promotional information. In particular, I'll use **discount percentages and promotional-event indicators as external regressors** to explore whether they improve forecast accuracy.
+The data is organized into three CSV files, each serving a different purpose in the forecasting process.
+
+| Dataset | Purpose |
+|---|---|
+| `sales_daily.csv` | Historical daily sales, discount percentages and stockout indicators at SKU level. |
+| `products.csv` | Product catalogue, product characteristics and lifecycle information. |
+| `marketing_calendar.csv` | Historical and planned promotional events. |
+
+Together, these datasets provide the historical sales and commercial information needed to prepare the forecasting models.
 
 > [!NOTE]
-> **A limitation of synthetic data**
->
-> Because the data is simulated, the relationships between sales, discounts and promotional events depend on the assumptions used to generate it. Any improvements in forecasting accuracy should therefore be interpreted within the context of this exercise rather than as evidence of how the model would perform with real retail data.
-
-### Handling Stockouts
-
-One important consideration when forecasting demand is that **recorded sales don't always reflect actual customer demand**. If a product runs out of stock, sales may drop even though customers are still interested in purchasing it. Without accounting for this, the model could interpret the lower sales as a decline in demand.
-
-Fortunately, the dataset includes a `stockout_flag` that allows me to identify these situations. I'll exclude stockout-affected observations from model training and accuracy evaluation, while keeping the original data for historical reporting.
-
-This approach won't recover the demand lost during stockouts, but it should help prevent the model from learning misleading patterns caused by limited product availability.
+> Although the data is synthetic, it is designed to simulate realistic e-commerce demand patterns, including seasonality, promotional activity and stockouts.
 
 
-## 5. Preparing the Promotional Variables
-### Preparing Promotional Variables (Regressors)
+## 6. Data Preparation
 
-To account for promotional activity in the demand forecast, I'll prepare two external regressors:
+Before building the forecasting models, I'll select the relevant products, account for stockouts and prepare the promotional variables required by Prophet.
 
-- **`promotion_flag`**: A binary variable indicating whether a promotional event is taking place (1) or not (0).
-- **`discount_pct`**: A numerical variable representing the percentage discount applied to each product.
+### 6.1. Selecting Relevant Products
 
-While the promotional indicator will be derived from the `marketing_calendar.csv`, historical discount percentages are already available in the `sales_daily.csv` dataset.
+Not all 40 products are suitable for this forecasting exercise. To ensure sufficient historical data for learning promotional demand patterns, I'll focus on products that:
 
-For future predictions, both variables will be prepared using the planned promotional activities and discounts.
+- Have sales history covering Black Week 2023, 2024 and 2025.
+- Remain active in 2026.
 
-The resulting dataset will follow the structure required by Prophet:
+Based on these criteria, 21 products have been selected for the forecasting exercise.
+
+### 6.2. Handling Stockouts
+
+**Recorded sales don't always reflect actual customer demand.** During stockouts, sales may drop despite continued demand, leading the model to learn misleading patterns.
+
+Since Prophet can handle missing observations, I'll use the `stockout_flag` to exclude affected days from model training and accuracy evaluation while retaining the original data for historical reporting.
+
+This approach won't recover lost demand and may still underestimate demand during periods with frequent stockouts, but it helps prevent the model from learning artificially low sales patterns.
+
+### 6.3. Preparing Promotional Variables (Regressors)
+
+To incorporate promotional information into the forecasting models, I'll prepare the two regressors introduced earlier:
+
+- **`promotion_flag`**: Derived from `marketing_calendar.csv`.
+- **`discount_pct`**: Historical discount percentages available in `sales_daily.csv`.
+
+Since Prophet requires regressor values for both historical and future dates, I'll use planned promotional activities and discounts when generating future forecasts.
+
+The resulting training dataset will follow the structure required by Prophet, where `ds` represents the date and `y` the daily units sold.
 
 | ds | y | promotion_flag | discount_pct |
 |---|---:|---:|---:|
@@ -156,29 +168,35 @@ The resulting dataset will follow the structure required by Prophet:
 | 2025-11-25 | 72 | 1 | 20 |
 | 2025-11-26 | 81 | 1 | 25 |
 
-*Illustrative example for a single SKU.*
+*Illustrative example for a single SKU, with discounts expressed in percentage points.*
 
-This structure allows Prophet to learn the relationship between promotional activity, discount levels and product demand.
+This structure allows Prophet to learn how promotional activity and discount levels are associated with changes in product demand.
 
-## 5. Building and Evaluating the Forecast
 
-## Building and Evaluating the Forecast
+## 7. Building and Evaluating the Forecast
 
-Before forecasting Black Week 2026, I'll backtest three Prophet configurations across the 21 selected products, recreating the Black Week 2025 forecast using only the sales history available before the event.
+Before forecasting Black Week 2026, I'll backtest three Prophet configurations across the 21 selected products.
 
-| **Approach** | **Variables** |
+To simulate a realistic forecasting exercise, I'll use the sales history available up to the end of October 2025 to predict demand during Black Week 2025.
+
+| Period | Dates |
+|---|---|
+| Training period | 1 January 2023 – 31 October 2025 |
+| Evaluation period | 24 November – 1 December 2025 |
+
+All three approaches will use the same training data and evaluation period to ensure a fair comparison.
+
+| Approach | Variables |
 |---|---|
 | Baseline Prophet | Historical sales, trend and seasonality |
 | Prophet + Events | Baseline + `promotion_flag` |
 | Prophet + Events + Discounts | Baseline + `promotion_flag` + `discount_pct` |
 
-All three approaches will use the same training cutoff and evaluation period to ensure a fair comparison.
+The following code examples illustrate the implementation for a single SKU. The same methodology will be applied to all 21 selected products.
 
-To illustrate the implementation, the following code examples focus on a single SKU. However, the same methodology will be applied to all 21 selected products.
+### 7.1. Baseline Prophet
 
-### 1. Baseline Prophet
-
-I'll start with a standard Prophet model without external regressors. This will serve as a benchmark to assess whether incorporating promotional information improves forecast accuracy.
+I'll start with a standard Prophet model without external regressors, which will serve as the benchmark for evaluating the additional variables.
 
 ```python
 model_baseline = Prophet()
@@ -190,11 +208,9 @@ forecast_baseline = model_baseline.predict(
 )
 ```
 
-At this stage, Prophet relies exclusively on historical sales patterns, trend and seasonality, without explicit information about promotional activities.
+**[Insert baseline forecast visualization and observations]**
 
-**[Insert baseline forecast visualization]**
-
-### 2. Prophet with Promotional Events
+### 7.2. Prophet with Promotional Events
 
 Next, I'll introduce `promotion_flag` as an external regressor using Prophet's `add_regressor()` method.
 
@@ -212,13 +228,13 @@ forecast_events = model_events.predict(
 )
 ```
 
-Unlike the baseline model, this configuration can learn how demand typically changes during promotional periods. However, it cannot explicitly account for differences in discount levels.
+This configuration allows Prophet to account for recurring promotional events without explicitly considering discount levels.
 
-**[Insert promotional events forecast visualization]**
+**[Insert promotional events forecast visualization and observations]**
 
-### 3. Prophet with Promotional Events and Discounts
+### 7.3. Prophet with Promotional Events and Discounts
 
-Finally, I'll introduce `discount_pct` as a second external regressor.
+Finally, I'll introduce `discount_pct` as a second external regressor, allowing the model to account for differences in discount levels.
 
 ```python
 model_full = Prophet()
@@ -235,33 +251,43 @@ forecast_full = model_full.predict(
 )
 ```
 
-This configuration allows Prophet to account for both the occurrence of promotional events and the relationship between discount levels and product demand.
+**[Insert promotional events and discounts forecast visualization and observations]**
 
-**[Insert promotional events and discounts forecast visualization]**
+### 7.4. Evaluating and Comparing Results
 
-### 4. Evaluating and Comparing Results
-
-I'll compare the forecasting performance of the three approaches using **Weighted Absolute Percentage Error (WAPE)** across all 21 products, excluding stockout-affected observations.
+I'll compare the performance of the three approaches using **Weighted Absolute Percentage Error (WAPE)**, calculated across all eligible SKU-day observations and excluding stockout-affected days.
 
 If only realized discounts are available for the backtest, the evaluation will be conditional on those values rather than fully replicating a historical planning exercise.
 
-| **Approach** | **WAPE** | **Improvement vs. Baseline** |
-|---|---|---|
+| Approach | WAPE | Relative Improvement vs. Baseline |
+|---|---:|---:|
 | Baseline Prophet | TBD | — |
 | Prophet + Events | TBD | TBD |
 | Prophet + Events + Discounts | TBD | TBD |
 
-**[Insert WAPE comparison chart]**
+**[Insert overall WAPE comparison chart]**
+
+**[Insert WAPE comparison by SKU]**
 
 **[Insert actual vs. predicted sales comparison]**
 
-The results will help determine whether incorporating promotional information improves predictive performance and whether the additional model complexity is justified.
+The results will help determine whether the additional regressors improve predictive performance and whether the increased model complexity is justified.
 
-### 5. Generating the Black Week 2026 Forecast
+### 7.5. Generating the Black Week 2026 Forecast
 
-Based on the backtesting results, I'll select an appropriate model configuration, retrain it using the available historical data and generate the Black Week 2026 forecast using the relevant planned promotional information.
+Based on the backtesting results, I'll select an appropriate model configuration and retrain it using the historical data available up to 31 October 2026.
+
+I'll then generate the demand forecast for Black Week 2026 (23–30 November), using the relevant planned promotional information.
+
+The final forecast will help answer the following commercial questions:
+
+- How many units are expected to sell during Black Week?
+- Which products are expected to experience the highest demand?
+- How does expected demand compare with Black Week 2025?
 
 **[Insert Black Week 2026 forecast visualization]**
+
+**[Insert product-level demand forecast summary]**
 
 ## 6. Forecasting Black Week 2026
 
@@ -281,10 +307,23 @@ I'll look at three main questions:
 
 The forecasts will represent estimates based on historical patterns and the planned promotional conditions, not guaranteed sales outcomes.
 
-8. Key Findings and Business Implications
+## 8. Key Findings and Business Implications
 
-[To be completed after evaluating the forecasting results]
+### Key Findings
 
-9. Limitations and Future Improvements
+**[To be completed after evaluating the forecasting results]**
 
-[To be completed after implementing and evaluating the models]
+### Business Implications
+
+**[To be completed based on the Black Week 2026 forecast and its implications for commercial planning]**
+## 9. Limitations and Future Improvements
+
+While this project demonstrates how promotional information can be incorporated into demand forecasting, several limitations should be considered:
+
+- **Synthetic data:** The results may not fully reflect the complexity of real-world customer behaviour.
+- **Limited promotional history:** Only a few historical Black Week periods are available for learning promotional demand patterns.
+- **Stockouts:** Excluding affected observations does not recover lost demand.
+- **Promotional assumptions:** Forecast accuracy depends partly on the reliability of future promotional plans and discount information.
+- **Model validation:** A single historical backtest provides limited evidence of model performance across different periods.
+
+Future improvements could include additional backtesting periods, alternative forecasting models and scenario-based forecasting under different promotional conditions.
